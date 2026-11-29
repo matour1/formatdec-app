@@ -31,6 +31,13 @@ def test_file(src_path: Path):
 
     out_name = f"formate_{src_path.stem}.docx"
     out_path = OUTPUTS_DIR / out_name
+    # Si le fichier est ouvert dans Word par l'utilisateur, utiliser un nom alternatif
+    try:
+        if out_path.exists():
+            with open(out_path, "a"): pass
+    except PermissionError:
+        out_name = f"formate_{src_path.stem}_v2.docx"
+        out_path = OUTPUTS_DIR / out_name
     
     print(f"\n=======================================================")
     print(f"📄 TEST SUR RAPPORT RÉEL : {src_path.name}")

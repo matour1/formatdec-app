@@ -39,10 +39,28 @@ H1_KNOWN = {
 
 DROP_SECTIONS = {
     "SOMMAIRE", "TABLE DES MATIERES", "TABLE DE MATIERES", "LISTE DES FIGURES", "LISTE DES TABLEAUX",
-    "TABLE OF CONTENTS", "LIST OF FIGURES", "LIST OF TABLES",
+    "TABLE OF CONTENTS", "LIST OF FIGURES", "LIST OF TABLES", "LISTE DE FIGURES", "LISTE DE TABLEAUX",
 }
 
 INTROS = {"INTRODUCTION", "INTRODUCTION GENERALE", "GENERAL INTRODUCTION"}
+
+RE_TOC_LINE = re.compile(r'(\t|\.{2,}|…)\s*([ivxlc]+|\d+)\s*$', re.I)
+
+COVER_KEYWORDS = {
+    "RAPPORT", "MEMOIRE", "STAGE", "REDIGE", "PRESENTE", "ENCADREMENT",
+    "SUPERVISEUR", "FILIERE", "SPECIALITE", "THEME", "SOUS LA DIRECTION",
+    "UNIVERSITE", "INSTITUT", "MINISTERE", "REPUBLIQUE", "ACADEMIQUE",
+    "MATRICULE", "ANNEE ACADEMIQUE", "MASTER", "LICENCE", "DQP", "BTS", "DOCTORAT"
+}
+
+LIMINARY_FIRST_TRIGGERS = {
+    "DEDICACE", "DEDICACES", "DEDICATION", "REMERCIEMENT", "REMERCIEMENTS", "ACKNOWLEDGEMENTS",
+    "AVANT-PROPOS", "AVANT PROPOS", "SOMMAIRE", "TABLE DES MATIERES", "TABLE DE MATIERES",
+    "TABLE OF CONTENTS", "RESUME", "ABSTRACT", "LISTE DES SIGLES ET ABREVIATIONS",
+    "LISTE DES SIGLE ET ABREVIATIONS", "LISTE DES SIGLES", "LISTE DES ABREVIATIONS",
+    "LISTE DES FIGURES", "LISTE DES TABLEAUX", "LIST OF FIGURES", "LIST OF TABLES",
+    "LISTE DE FIGURES", "LISTE DE TABLEAUX", "INTRODUCTION", "INTRODUCTION GENERALE"
+}
 
 RE_PARTIE  = re.compile(r'^(PREMIERE|DEUXIEME|TROISIEME|QUATRIEME|[1234]E)\s+PARTIE\b', re.I)
 RE_CHAP    = re.compile(r'^(CHAPITRE|CHAPTER|PARTIE|PART)\s+([IVXLC]+|\d+|PREMIER|UN|DEUX|TROIS|QUATRE)\b', re.I)
@@ -170,10 +188,34 @@ def parse_docx(path: str | Path) -> dict[str, Any]:
 
     blocks = []
     intro_id = None
-    drop_ids = []
-    skip_mode = False
+    drop_ids = set()
 
+    # 1. DÉTECTION PRIMAIRE DE L'ANCIENNE COUVERTURE (Sanitization)
+    # On repère le premier titre liminaire (Dédicace, Remerciements, Sommaire, etc.)
+    idx_first_liminary = None
     for idx, para in enumerate(docx.paragraphs):
+        t = para.text.strip()
+        if not t:
+            continue
+        n = _norm(t)
+        if n in LIMINARY_FIRST_TRIGGERS:
+            idx_first_liminary = idx
+            break
+
+    # Si des paragraphes existent avant le premier titre liminaire, on vérifie
+    # s'ils correspondent à une ancienne couverture et on les supprime tous
+    if idx_first_liminary is not None and idx_first_liminary > 0:
+        pre_words = " ".join([docx.paragraphs[i].text.upper() for i in range(idx_first_liminary)])
+        if any(w in pre_words for w in COVER_KEYWORDS):
+            for i in range(idx_first_liminary):
+                drop_ids.add(i)
+
+    # 2. DÉTECTION ET PURGE DES ANCIENS SOMMAIRES ET TABLES STATIQUES
+    skip_mode = False
+    for idx, para in enumerate(docx.paragraphs):
+        if idx in drop_ids:
+            continue
+
         text = para.text.strip()
         has_media = bool(para._p.xpath(".//w:drawing | .//w:pict"))
 
@@ -181,17 +223,30 @@ def parse_docx(path: str | Path) -> dict[str, Any]:
             continue
 
         norm = _norm(text)
-        d_meta = docling_items_map.get(text)
+        style_name = (para.style.name or "").lower() if para.style else ""
 
-        # Gestion des sections dynamiques à supprimer (sommaires préexistants)
+        # Détection des entrées de sommaire statique (avec numéros de pages au bout)
+        is_toc_line = bool(RE_TOC_LINE.search(text)) or style_name.startswith("toc") or "table of figures" in style_name
+
+        # Détection du début d'un bloc de sommaire/table des matières
         if norm in DROP_SECTIONS:
             skip_mode = True
-        elif skip_mode and norm in H1_KNOWN:
-            skip_mode = False
+            drop_ids.add(idx)
+            continue
+        elif skip_mode:
+            # On quitte le mode suppression dès qu'on rencontre un vrai titre de contenu H1
+            if (norm in H1_KNOWN and norm not in DROP_SECTIONS) or RE_CHAP.match(text) or RE_PARTIE.match(text):
+                skip_mode = False
+            else:
+                drop_ids.add(idx)
+                continue
 
-        if skip_mode:
-            drop_ids.append(idx)
+        # Suppression des lignes de sommaire résiduelles avec pagination en dur
+        if is_toc_line and norm not in H1_KNOWN:
+            drop_ids.add(idx)
+            continue
 
+        d_meta = docling_items_map.get(text)
         btype, level, conf, is_ambig = _classify_block(para, text, norm, d_meta)
 
         if has_media and not text:
@@ -219,7 +274,7 @@ def parse_docx(path: str | Path) -> dict[str, Any]:
     return {
         "blocks": blocks,
         "intro_block_id": intro_id,
-        "drop_ids": drop_ids,
+        "drop_ids": list(drop_ids),
         "docling_available": docling_available,
         "docx": docx,
     }

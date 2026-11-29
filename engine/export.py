@@ -350,65 +350,65 @@ def build_cover(doc, m: dict, logo, logo_ent, langue: str):
     t_logos = doc.add_table(rows=1, cols=2)
     _clean_borders(t_logos)
     for cell, img, al_logo in zip(t_logos.rows[0].cells, (logo, logo_ent), (AL.CENTER, AL.CENTER)):
-        p = fmt(cell.paragraphs[0], 10, before=10, after=10, al=al_logo)
+        p = fmt(cell.paragraphs[0], 10, before=16, after=16, al=al_logo)
         if img:
-            p.add_run().add_picture(img, width=Cm(2.8))
+            p.add_run().add_picture(img, width=Cm(3.2))
 
     # 3. Type de document (ex: RAPPORT DE STAGE ACADÉMIQUE)
     doc_type = m.get("type") or "RAPPORT DE STAGE ACADÉMIQUE"
-    fmt(doc.add_paragraph(), 18, True, al=AL.CENTER, before=14, after=10,
-        txt=doc_type.upper(), color_rgb=RGBColor(42, 117, 211))
+    fmt(doc.add_paragraph(), 19, True, al=AL.CENTER, before=24, after=16,
+        txt=doc_type.upper(), color_rgb=RGBColor(27, 54, 93))
 
     # 4. Cartouche / Boîte de thème (Fond bleu vif, texte blanc majuscules)
     theme_text = m.get("theme", "THÈME DU PROJET").upper()
     box = doc.add_table(rows=1, cols=1)
     _box(box, color="1E569A", fill="2A75D3")
     p_box = box.rows[0].cells[0].paragraphs[0]
-    fmt(p_box, 14, True, al=AL.CENTER, before=6, after=6, txt=theme_text, color_rgb=RGBColor(255, 255, 255))
+    fmt(p_box, 14, True, al=AL.CENTER, before=10, after=10, txt=theme_text, color_rgb=RGBColor(255, 255, 255))
 
     # 5. Sous-titre contextuel
     subtitle = m.get("sous_titre")
     if not subtitle and m.get("entreprise"):
         subtitle = f"Stage académique effectué au sein de l'entreprise {m['entreprise']} en vue de l'obtention du diplôme"
     if subtitle:
-        fmt(doc.add_paragraph(), 10, False, True, al=AL.CENTER, before=10, after=12, txt=subtitle)
+        fmt(doc.add_paragraph(), 10.5, False, True, al=AL.CENTER, before=16, after=22, txt=subtitle)
 
     # 6. Candidat
-    fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=12, after=2,
+    fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=22, after=4,
         txt=T("Rédigé en vue d’être présenté par :", "Written and presented by:"))
     etu = m.get("etudiant", "NOM DE L'ÉTUDIANT").upper()
     if m.get("matricule"):
         etu += f" (Mle : {m['matricule']})"
-    fmt(doc.add_paragraph(), 13, True, al=AL.CENTER, before=2, after=4, txt=etu, color_rgb=RGBColor(27, 54, 93))
+    fmt(doc.add_paragraph(), 14, True, al=AL.CENTER, before=4, after=6, txt=etu, color_rgb=RGBColor(27, 54, 93))
 
     if filiere:
-        fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=2, after=2,
+        fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=3, after=3,
             txt=f"{T('Filière', 'Field')} : {filiere}")
     if specialite:
-        fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=2, after=6,
+        fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=3, after=8,
             txt=f"{T('Spécialité', 'Specialty')} : {specialite}")
     elif m.get("niveau"):
-        fmt(doc.add_paragraph(), 11, False, al=AL.CENTER, before=2, after=6,
+        fmt(doc.add_paragraph(), 11, False, al=AL.CENTER, before=3, after=8,
             txt=f"{T('Niveau', 'Level')} : {m['niveau']}")
 
     # 7. Bloc encadreurs (Sous l'encadrement de)
     has_acad = bool(m.get("encadreur_acad", "").strip())
     has_pro = bool(m.get("encadreur_pro", "").strip())
     if has_acad or has_pro:
-        fmt(doc.add_paragraph(), 11, True, al=AL.CENTER, before=12, after=6,
+        fmt(doc.add_paragraph(), 11.5, True, al=AL.CENTER, before=24, after=8,
             txt=T("Sous l’encadrement :", "Under the supervision of:"), color_rgb=RGBColor(27, 54, 93))
         t_enc = doc.add_table(rows=1, cols=2)
         _clean_borders(t_enc)
 
         # Académique (Gauche)
         p_ac = t_enc.rows[0].cells[0].paragraphs[0]
-        fmt(p_ac, 10, True, al=AL.CENTER, before=0, after=2, txt=T("Académique de :", "Academic supervisor:"))
+        fmt(p_ac, 10, True, al=AL.CENTER, before=2, after=3, txt=T("Académique de :", "Academic supervisor:"))
         if has_acad:
             fmt(t_enc.rows[0].cells[0].add_paragraph(), 11, True, al=AL.CENTER, txt=m["encadreur_acad"])
 
         # Professionnel (Droite)
         p_pr = t_enc.rows[0].cells[1].paragraphs[0]
-        fmt(p_pr, 10, True, al=AL.CENTER, before=0, after=2, txt=T("Professionnel de :", "Professional supervisor:"))
+        fmt(p_pr, 10, True, al=AL.CENTER, before=2, after=3, txt=T("Professionnel de :", "Professional supervisor:"))
         if has_pro:
             fmt(t_enc.rows[0].cells[1].add_paragraph(), 11, True, al=AL.CENTER, txt=m["encadreur_pro"])
 
@@ -417,9 +417,10 @@ def build_cover(doc, m: dict, logo, logo_ent, langue: str):
     annee_tbl = doc.add_table(rows=1, cols=1)
     _clean_borders(annee_tbl)
     _shd(annee_tbl.rows[0].cells[0], "2A75D3")
-    _cell_margins(annee_tbl.rows[0].cells[0], top=100, bottom=100, left=160, right=160)
+    _cell_margins(annee_tbl.rows[0].cells[0], top=140, bottom=140, left=200, right=200)
+    fmt(doc.add_paragraph(), 6, before=20, after=0)  # espacement respiratoire
     p_an = annee_tbl.rows[0].cells[0].paragraphs[0]
-    fmt(p_an, 11, True, al=AL.CENTER, before=2, after=2,
+    fmt(p_an, 11.5, True, al=AL.CENTER, before=3, after=3,
         txt=f"{T('Année académique', 'Academic year')} : {annee_val}", color_rgb=RGBColor(255, 255, 255))
 
 
@@ -454,7 +455,35 @@ def _brk():
     return p
 
 
-def apply_sections(doc):
+def _add_p_border(p, side="bottom", color="CCCCCC", sz="4"):
+    pPr = p._p.get_or_add_pPr()
+    pBdr = pPr.find(qn("w:pBdr"))
+    if pBdr is None:
+        pBdr = OxmlElement("w:pBdr")
+        pPr.append(pBdr)
+    for b in pBdr.findall(qn(f"w:{side}")):
+        pBdr.remove(b)
+    border = OxmlElement(f"w:{side}")
+    border.set(qn("w:val"), "single")
+    border.set(qn("w:sz"), sz)
+    border.set(qn("w:space"), "4")
+    border.set(qn("w:color"), color)
+    pBdr.append(border)
+
+
+def _set_right_tab(p, pos_cm=15.5):
+    pPr = p._p.get_or_add_pPr()
+    tabs = pPr.find(qn("w:tabs"))
+    if tabs is None:
+        tabs = OxmlElement("w:tabs")
+        pPr.append(tabs)
+    tab = OxmlElement("w:tab")
+    tab.set(qn("w:val"), "right")
+    tab.set(qn("w:pos"), str(int(Cm(pos_cm))))
+    tabs.append(tab)
+
+
+def apply_sections(doc, meta: dict):
     for s in doc.sections:
         s.page_width = Cm(21)
         s.page_height = Cm(29.7)
@@ -463,9 +492,16 @@ def apply_sections(doc):
         s.header_distance = s.footer_distance = Cm(1.25)
         s.gutter = Cm(0)
 
-    # Double bordure élégante sur la page de couverture uniquement (Section 0)
+    # Section 0 : Page de couverture uniquement
     if len(doc.sections) > 0:
         s0 = doc.sections[0]
+        s0.header.is_linked_to_previous = False
+        s0.footer.is_linked_to_previous = False
+        for p in s0.header.paragraphs:
+            for r in list(p.runs): r._r.getparent().remove(r._r)
+        for p in s0.footer.paragraphs:
+            for r in list(p.runs): r._r.getparent().remove(r._r)
+
         sectPr0 = s0._sectPr
         for old in sectPr0.findall(qn("w:pgBorders")):
             sectPr0.remove(old)
@@ -480,21 +516,70 @@ def apply_sections(doc):
             pgBorders.append(b)
         sectPr0.append(pgBorders)
 
-    for i, fmt in ((1, "lowerRoman"), (2, "decimal")):
-        if i < len(doc.sections):
-            s = doc.sections[i]
-            s.footer.is_linked_to_previous = False
-            p = s.footer.paragraphs[0]
-            for r in list(p.runs):
-                r._r.getparent().remove(r._r)
-            p.alignment = AL.CENTER
-            p.paragraph_format.first_line_indent = Cm(0)
-            p.paragraph_format.line_spacing = 1.0
-            _fld(p, "PAGE", "1")
-            pg = OxmlElement("w:pgNumType")
-            pg.set(qn("w:fmt"), fmt)
-            pg.set(qn("w:start"), "1")
-            s._sectPr.find(qn("w:pgMar")).addnext(pg)
+    # Section 1 : Pages liminaires (Dédicace, Résumé, Sommaire...)
+    if len(doc.sections) > 1:
+        s1 = doc.sections[1]
+        s1.header.is_linked_to_previous = False
+        for p in s1.header.paragraphs:
+            for r in list(p.runs): r._r.getparent().remove(r._r)
+
+        s1.footer.is_linked_to_previous = False
+        p1 = s1.footer.paragraphs[0]
+        for r in list(p1.runs): r._r.getparent().remove(r._r)
+        p1.alignment = AL.CENTER
+        p1.paragraph_format.first_line_indent = Cm(0)
+        p1.paragraph_format.line_spacing = 1.0
+        _fld(p1, "PAGE", "i")
+        pg1 = OxmlElement("w:pgNumType")
+        pg1.set(qn("w:fmt"), "lowerRoman")
+        pg1.set(qn("w:start"), "1")
+        s1._sectPr.find(qn("w:pgMar")).addnext(pg1)
+
+    # Section 2 : Corps du document (à partir de l'Introduction Générale)
+    if len(doc.sections) > 2:
+        s2 = doc.sections[2]
+        etudiant = meta.get("etudiant", "")
+        univ = meta.get("universite", "CFPMNP / ISN")
+        doc_type = meta.get("type", "RAPPORT DE STAGE")
+
+        # En-tête : Établissement | Type de document à gauche + filet inférieur
+        s2.header.is_linked_to_previous = False
+        p_head = s2.header.paragraphs[0]
+        for r in list(p_head.runs): r._r.getparent().remove(r._r)
+        p_head.alignment = AL.LEFT
+        p_head.paragraph_format.first_line_indent = Cm(0)
+        _set_right_tab(p_head, 15.5)
+        _add_p_border(p_head, side="bottom", color="B0B0B0", sz="4")
+
+        r_h1 = p_head.add_run(f"{univ} — {doc_type}")
+        r_h1.font.size = Pt(8.5)
+        r_h1.font.italic = True
+        r_h1.font.color.rgb = RGBColor(100, 100, 100)
+
+        # Pied de page : "Rédigé et présenté par : ..." à gauche + "Page X" à droite + filet supérieur
+        s2.footer.is_linked_to_previous = False
+        p_foot = s2.footer.paragraphs[0]
+        for r in list(p_foot.runs): r._r.getparent().remove(r._r)
+        p_foot.alignment = AL.LEFT
+        p_foot.paragraph_format.first_line_indent = Cm(0)
+        p_foot.paragraph_format.line_spacing = 1.0
+        _set_right_tab(p_foot, 15.5)
+        _add_p_border(p_foot, side="top", color="B0B0B0", sz="4")
+
+        if etudiant:
+            r_f1 = p_foot.add_run(f"Rédigé et présenté par : {etudiant}")
+            r_f1.font.size = Pt(8.5)
+            r_f1.font.color.rgb = RGBColor(100, 100, 100)
+
+        r_tab = p_foot.add_run("\tPage ")
+        r_tab.font.size = Pt(8.5)
+        r_tab.font.color.rgb = RGBColor(100, 100, 100)
+        _fld(p_foot, "PAGE", "1")
+
+        pg2 = OxmlElement("w:pgNumType")
+        pg2.set(qn("w:fmt"), "decimal")
+        pg2.set(qn("w:start"), "1")
+        s2._sectPr.find(qn("w:pgMar")).addnext(pg2)
 
 
 # ---------------------------------------------------------------------------
@@ -583,8 +668,8 @@ def build_document(
         anchor.addprevious(e)
     anchor.addprevious(_brk())
 
-    # Pagination multi-sections
-    apply_sections(doc)
+    # Pagination multi-sections & En-têtes/Pieds de page normalisés
+    apply_sections(doc, meta)
 
     # Forcer la mise à jour des champs à l'ouverture
     uf = OxmlElement("w:updateFields")

@@ -29,27 +29,30 @@ from typing import Any
 H1_KNOWN = {
     "DEDICACE", "DEDICACES", "REMERCIEMENTS", "AVANT-PROPOS", "AVANT PROPOS",
     "RESUME", "ABSTRACT", "SIGLES ET ABREVIATIONS",
-    "LISTE DES SIGLES ET ABREVIATIONS", "INTRODUCTION", "INTRODUCTION GENERALE",
-    "GENERAL INTRODUCTION", "CONCLUSION", "CONCLUSION GENERALE",
-    "GENERAL CONCLUSION", "BIBLIOGRAPHIE", "REFERENCES",
-    "REFERENCES BIBLIOGRAPHIQUES", "WEBOGRAPHIE", "ANNEXE", "ANNEXES",
-    "ACKNOWLEDGEMENTS", "DEDICATION",
+    "LISTE DES SIGLES ET ABREVIATIONS", "LISTE DES SIGLE ET ABREVIATIONS",
+    "LISTE DES SIGLES ET DES ABREVIATIONS", "LISTE DES ABREVIATIONS",
+    "INTRODUCTION", "INTRODUCTION GENERALE", "GENERAL INTRODUCTION",
+    "CONCLUSION", "CONCLUSION GENERALE", "GENERAL CONCLUSION",
+    "BIBLIOGRAPHIE", "REFERENCES", "REFERENCES BIBLIOGRAPHIQUES", "WEBOGRAPHIE",
+    "ANNEXE", "ANNEXES", "ACKNOWLEDGEMENTS", "DEDICATION", "TABLE DE MATIERES",
 }
 
 DROP_SECTIONS = {
-    "SOMMAIRE", "TABLE DES MATIERES", "LISTE DES FIGURES", "LISTE DES TABLEAUX",
+    "SOMMAIRE", "TABLE DES MATIERES", "TABLE DE MATIERES", "LISTE DES FIGURES", "LISTE DES TABLEAUX",
     "TABLE OF CONTENTS", "LIST OF FIGURES", "LIST OF TABLES",
 }
 
 INTROS = {"INTRODUCTION", "INTRODUCTION GENERALE", "GENERAL INTRODUCTION"}
 
-RE_CHAP = re.compile(r'^(CHAPITRE|CHAPTER|PARTIE|PART)\s+([IVXLC]+|\d+|PREMIER|UN|DEUX)\b', re.I)
-RE_ROM  = re.compile(r'^[IVX]{1,5}[.\)\-]\s+\S')
-RE_LET  = re.compile(r'^[A-Z][.)]\s+\S')
-RE_D3   = re.compile(r'^\d+\.\d+\.\d+\.?\s+\S')
-RE_D2   = re.compile(r'^\d+\.\d+\.?\s+\S')
-RE_NUM  = re.compile(r'^\d{1,2}[.)]\s+\S')
-RE_CAP  = re.compile(r'^(figure|fig\.?|graphique|tableau|table)\s*\d*\s*[:.–—-]\s*(.+)$', re.I)
+RE_PARTIE  = re.compile(r'^(PREMIERE|DEUXIEME|TROISIEME|QUATRIEME|[1234]E)\s+PARTIE\b', re.I)
+RE_CHAP    = re.compile(r'^(CHAPITRE|CHAPTER|PARTIE|PART)\s+([IVXLC]+|\d+|PREMIER|UN|DEUX|TROIS|QUATRE)\b', re.I)
+RE_SECTION = re.compile(r'^SECTION\s+(\d+|[IVX]+)\b', re.I)
+RE_ROM     = re.compile(r'^[IVX]{1,5}[.\)\-]\s+\S')
+RE_LET     = re.compile(r'^[A-Z][.)]\s+\S')
+RE_D3      = re.compile(r'^\d+\.\d+\.\d+\.?\s+\S')
+RE_D2      = re.compile(r'^\d+\.\d+\.?\s+\S')
+RE_NUM     = re.compile(r'^\d{1,2}[.)]\s+\S')
+RE_CAP     = re.compile(r'^(figure|fig\.?|graphique|tableau|table)\s*\d*\s*[:.–—-]\s*(.+)$', re.I)
 
 CONFIDENCE_KNOWN = 1.0
 CONFIDENCE_REGEX = 0.85
@@ -59,7 +62,13 @@ CONFIDENCE_AMBIG = 0.50
 
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().upper()
-    return re.sub(r"\s+", " ", s).strip(" :.-")
+    s = re.sub(r"\s+", " ", s).strip(" :.-")
+    # Déduplication si le texte a été doublé (ex. DEDICACEDEDICACE -> DEDICACE)
+    if len(s) >= 6 and len(s) % 2 == 0:
+        half = len(s) // 2
+        if s[:half] == s[half:]:
+            s = s[:half]
+    return s
 
 
 def _all_bold(para) -> bool:
@@ -83,16 +92,20 @@ def _classify_block(para, text: str, norm: str, docling_meta: dict | None = None
     if norm in H1_KNOWN:
         return "heading", 1, CONFIDENCE_KNOWN, False
 
-    # 3. Chapitres
-    if RE_CHAP.match(text):
+    # 3. Grandes Parties et Chapitres (H1)
+    if RE_PARTIE.match(text) or RE_CHAP.match(text):
         return "heading", 1, CONFIDENCE_REGEX, False
 
-    # 4. Styles Word natifs Heading 1-3
+    # 4. Sections de chapitres (H2)
+    if RE_SECTION.match(text):
+        return "heading", 2, CONFIDENCE_REGEX, False
+
+    # 5. Styles Word natifs Heading 1-3
     if m_style:
         lvl = min(int(m_style.group(2)), 3)
         return "heading", lvl, CONFIDENCE_STYLE, False
 
-    # 5. Détections Docling si présent
+    # 6. Détections Docling si présent
     if docling_meta:
         d_label = str(docling_meta.get("label", "")).lower()
         if "section_header" in d_label:
@@ -100,7 +113,7 @@ def _classify_block(para, text: str, norm: str, docling_meta: dict | None = None
             lvl = int(raw_lvl) if (raw_lvl and 1 <= int(raw_lvl) <= 3) else 1
             return "heading", lvl, CONFIDENCE_STYLE, False
 
-    # 6. Règles de filtrage : un titre ne doit pas être un paragraphe long ni se terminer par un point
+    # 7. Règles de filtrage : un titre ne doit pas être un paragraphe long ni se terminer par un point
     if len(text) <= 120 and len(text.split()) <= 18 and not text.endswith((",", ";")):
         if not text.endswith("."):
             if RE_D3.match(text):

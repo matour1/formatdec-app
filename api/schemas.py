@@ -41,3 +41,9 @@ class JobResponse(BaseModel):
     download_url: str | None = None
     report: JobReport | None = None
     error: str | None = None
+
+
+class CoverMetadataResponse(BaseModel):
+    detected: bool = False
+    meta: dict[str, str] = Field(default_factory=dict)
+    raw_lines: list[str] = Field(default_factory=list)

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Response, UploadFile, status
@@ -14,7 +15,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from api.jobs import JobStore
-from api.schemas import HealthResponse, JobResponse, JobStatus
+from api.schemas import CoverMetadataResponse, HealthResponse, JobResponse, JobStatus
+from engine.metadata import extract_cover_meta
 from memoformat_engine import formater
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -98,6 +100,22 @@ def _process_job(
 @app.get("/health", response_model=HealthResponse, tags=["system"])
 def health() -> HealthResponse:
     return HealthResponse(pdf_export_enabled=False)
+
+
+@app.post("/api/v1/extract-meta", response_model=CoverMetadataResponse, tags=["metadata"])
+async def extract_meta_endpoint(
+    file: UploadFile = File(..., description="Manuscrit brut au format .docx"),
+) -> CoverMetadataResponse:
+    content = await file.read()
+    _validate_docx_upload(file, content)
+    with tempfile.NamedTemporaryFile(suffix=".docx", delete=False) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+    try:
+        result = extract_cover_meta(tmp_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return CoverMetadataResponse(**result)
 
 
 @app.post(

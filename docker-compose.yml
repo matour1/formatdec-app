@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    container_name: memoformat-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - MEMOFORMAT_JOBS_DIR=/data/jobs
+    volumes:
+      - memoformat_jobs:/data/jobs
+
+volumes:
+  memoformat_jobs:

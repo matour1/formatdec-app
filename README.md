@@ -86,6 +86,21 @@ pdf_path, message = export_pdf("sortie_formatee.docx", "./exports")
 
 ---
 
+## Déploiement API (Docker)
+
+Copier `.env.example` vers `.env` (renseigner `GOOGLE_API_KEY` si besoin et `MEMOFORMAT_CORS_ORIGINS`), puis lancer :
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d
+```
+
+Vérifier l'état du service : `http://localhost:8000/health` (documentation Swagger sur `http://localhost:8000/docs`).
+
+> Note : l'export PDF est temporairement en pause en v1 (`pdf_export_enabled: false`).
+
+---
+
 ## Documentation complémentaire
 
 - Reprise technique pour agents IA : [`AGENTS.md`](AGENTS.md)

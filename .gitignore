@@ -20,6 +20,12 @@ build/
 *.docx
 *.pdf
 *.log
+.env
+tests/outputs*/
+tests/rendered*/
+tests/review_render/
+tests/.lo_profile/
+tests/**/*.png
 
 # IDE
 .vscode/

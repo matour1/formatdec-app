@@ -63,9 +63,14 @@ if "docx" in st.session_state:
     rap = st.session_state["rap"]
     st.success("Document généré.")
     t = rap["titres"]
-    docling_badge = "🟢 Docling actif" if rap.get("docling_available") else "🟡 Mode heuristique (Docling non installé)"
+    docling_badge = "🟢 Docling actif" if rap.get("docling_available") else "🟢 Mode natif python-docx + XML"
+    sem = rap.get("semantic", {})
+    if sem.get("gemini_calls", 0) > 0:
+        docling_badge += f" · 🤖 Gemini ({sem.get('reclassified', 0)} titre(s) corrigé(s))"
     st.caption(docling_badge)
-    st.write(f"**Titres détectés** : {t[0]} niveau 1, {t[1]} niveau 2, {t[2]} niveau 3 · "
+    sub_levels = sum(t[3:]) if len(t) > 3 else 0
+    titres_txt = f"{t[0]} H1, {t[1]} H2, {t[2]} H3" + (f", {sub_levels} H4+" if sub_levels else "")
+    st.write(f"**Titres détectés** : {titres_txt} · "
              f"**Figures** : {rap['fig']} · **Tableaux** : {rap['tab']} · "
              f"**Images** : {rap['images']} · **Tableaux (total)** : {rap['tableaux']}")
     for a in rap["alertes"]:

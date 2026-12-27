@@ -2,21 +2,14 @@
 MemoFormat CM — Façade principale (v2)
 =======================================
 Pipeline hybride en 4 étapes :
-  1. ingest.py   — Docling parsing + fallback python-docx
-  2. visual.py   — Ancrage flottants
-  3. semantic.py — Correction Gemini (blocs ambigus uniquement)
-  4. export.py   — Génération python-docx
-
-Usage :
-    from memoformat_engine import formater, export_pdf
-    rap = formater(src_path, out_path, meta, font, size, logo, logo_ent, langue, api_key)
+  1. ingest.py   — Docling parsing + sanitization + python-docx
+  2. visual.py   — Ancrage flottants (wp:anchor -> wp:inline)
+  3. semantic.py — Correction Gemini 3.8/3.5 Flash (blocs ambigus uniquement)
+  4. export.py   — Génération python-docx (3 sections, couverture, TOC, headers/footers)
 """
 from __future__ import annotations
 
-import io
-from pathlib import Path
-
-from engine.ingest   import parse_docx
+from engine.ingest   import parse_docx, INTROS
 from engine.visual   import anchor_floats
 from engine.semantic import correct_headings
 from engine.export   import build_document, export_pdf   # noqa: F401 (réexport)
@@ -35,33 +28,26 @@ def formater(
 ) -> dict:
     """
     Formate le manuscrit brut (.docx) et le sauvegarde dans `out`.
-
-    Paramètres
-    ----------
-    src       : chemin du .docx source
-    out       : chemin de destination
-    meta      : dict de métadonnées (voir app.py)
-    font      : police à appliquer (Times New Roman, Arial, Calibri…)
-    size      : corps du texte en points
-    logo      : BytesIO du logo établissement (optionnel)
-    logo_ent  : BytesIO du logo entreprise (optionnel)
-    langue    : "fr" ou "en"
-    api_key   : clé Google AI Studio (si None, lue depuis GOOGLE_API_KEY)
-
-    Retourne
-    --------
-    dict : rapport d'analyse {titres, fig, tab, images, tableaux, alertes, docling_available}
     """
-    # Étape 1 — Parsing
+    # Étape 1 — Ingestion & Sanitization
     parsed = parse_docx(src)
 
-    # Étape 2 — Analyse visuelle
+    # Étape 2 — Analyse visuelle & ancrage des flottants
     visual = anchor_floats(parsed)
 
-    # Étape 3 — Correction sémantique
-    blocks = correct_headings(parsed["blocks"], api_key=api_key)
+    # Étape 3 — Correction sémantique (blocs ambigus uniquement)
+    sem_stats: dict = {}
+    blocks = correct_headings(parsed["blocks"], api_key=api_key, stats=sem_stats)
 
-    # Étape 4 — Génération
+    # Si Gemini a reclassé un bloc ambigu en Introduction Générale, mettre à jour l'ancre
+    if parsed.get("intro_para_elem") is None:
+        for b in blocks:
+            if b["type"] == "heading" and b["level"] == 1 and b.get("norm") in INTROS:
+                parsed["intro_para_elem"] = b.get("para_elem")
+                parsed["intro_block_id"] = b["id"]
+                break
+
+    # Étape 4 — Génération & Export
     rap = build_document(
         parsed=parsed,
         blocks=blocks,
@@ -74,5 +60,5 @@ def formater(
         logo_ent=logo_ent,
         langue=langue,
     )
-
+    rap["semantic"] = sem_stats
     return rap

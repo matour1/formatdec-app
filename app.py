@@ -39,7 +39,8 @@ with st.expander("⚙️ Paramètres avancés", expanded=False):
         value=os.environ.get("GOOGLE_API_KEY", ""),
     )
 
-want_pdf = st.checkbox("Générer aussi le PDF (LibreOffice requis)", value=True)
+# Export PDF temporairement en pause (mise à jour des champs TOC/listes non active sans UNO)
+want_pdf = st.checkbox("Générer aussi le PDF (temporairement en pause)", value=False, disabled=True)
 
 if st.button("Formater", type="primary", disabled=src is None):
     with st.spinner("Mise en page en cours…"):

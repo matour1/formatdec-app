@@ -1,6 +1,7 @@
 import io, os, tempfile
 import streamlit as st
 from memoformat_engine import formater, export_pdf
+from engine.metadata import extract_cover_meta
 
 st.set_page_config(page_title="MemoFormat CM – prototype", page_icon="📄")
 st.title("📄 MemoFormat CM — prototype")
@@ -15,19 +16,41 @@ profil = c2.selectbox("Police", list(PROFILS))
 langue = st.radio("Langue", ["fr", "en"], horizontal=True)
 
 with st.expander("Page de garde", expanded=True):
+    mode_meta = st.radio(
+        "Remplissage de la page de garde",
+        ["Saisie manuelle", "Pré-remplir automatiquement depuis le .docx"],
+        horizontal=True,
+    )
+    prefill = {}
+    if mode_meta == "Pré-remplir automatiquement depuis le .docx":
+        if src is None:
+            st.info("Chargez d'abord un manuscrit `.docx` pour pré-remplir automatiquement les champs.")
+        else:
+            file_key = (src.name, src.size)
+            if st.session_state.get("_meta_file_key") != file_key:
+                res_meta = extract_cover_meta(io.BytesIO(src.getvalue()))
+                st.session_state["_meta_file_key"] = file_key
+                st.session_state["_meta_detected"] = res_meta.get("detected", False)
+                st.session_state["_meta_prefill"] = res_meta.get("meta", {})
+            prefill = st.session_state.get("_meta_prefill", {})
+            if st.session_state.get("_meta_detected") and prefill:
+                st.success(f"{len(prefill)} champ(s) extrait(s) automatiquement. Vérifiez et corrigez si besoin.")
+            else:
+                st.warning("Aucune page de garde claire détectée : complétez les champs manuellement.")
+
     meta = {"type": type_doc}
-    meta["ministere"] = st.text_input("Ministère", "Ministère de l'Enseignement Supérieur")
-    meta["ministere_en"] = st.text_input("Ministère (anglais, optionnel)", "Ministry of Higher Education")
-    meta["universite"] = st.text_input("Université / Institut")
-    meta["filiere"] = st.text_input("Filière / Spécialité")
-    meta["niveau"] = st.text_input("Niveau")
-    meta["theme"] = st.text_area("Thème")
-    meta["etudiant"] = st.text_input("Nom de l'étudiant")
-    meta["matricule"] = st.text_input("Matricule")
-    meta["encadreur_acad"] = st.text_input("Encadreur académique (grade + nom)")
-    meta["encadreur_pro"] = st.text_input("Encadreur professionnel (fonction + nom)")
-    meta["entreprise"] = st.text_input("Entreprise d'accueil")
-    meta["annee"] = st.text_input("Année académique", "2025-2026")
+    meta["ministere"] = st.text_input("Ministère", prefill.get("ministere", "Ministère de l'Enseignement Supérieur"))
+    meta["ministere_en"] = st.text_input("Ministère (anglais, optionnel)", prefill.get("ministere_en", "Ministry of Higher Education"))
+    meta["universite"] = st.text_input("Université / Institut", prefill.get("universite", ""))
+    meta["filiere"] = st.text_input("Filière / Spécialité", prefill.get("filiere", ""))
+    meta["niveau"] = st.text_input("Niveau", prefill.get("niveau", ""))
+    meta["theme"] = st.text_area("Thème", prefill.get("theme", ""))
+    meta["etudiant"] = st.text_input("Nom de l'étudiant", prefill.get("etudiant", ""))
+    meta["matricule"] = st.text_input("Matricule", prefill.get("matricule", ""))
+    meta["encadreur_acad"] = st.text_input("Encadreur académique (grade + nom)", prefill.get("encadreur_acad", ""))
+    meta["encadreur_pro"] = st.text_input("Encadreur professionnel (fonction + nom)", prefill.get("encadreur_pro", ""))
+    meta["entreprise"] = st.text_input("Entreprise d'accueil", prefill.get("entreprise", ""))
+    meta["annee"] = st.text_input("Année académique", prefill.get("annee", "2025-2026"))
     logo = st.file_uploader("Logo établissement", type=["png", "jpg", "jpeg"])
     logo_ent = st.file_uploader("Logo entreprise", type=["png", "jpg", "jpeg"])
 
